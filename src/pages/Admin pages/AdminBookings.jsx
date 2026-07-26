@@ -32,7 +32,9 @@ import { LocalizationProvider, DatePicker } from '@mui/x-date-pickers';
 import { MyContext } from '../../context/MyContext';
 import Loader from '../../components/Loader';
 import Swal from 'sweetalert2';
-
+import DeleteIcon from '@mui/icons-material/Delete';
+import { format } from 'date-fns';
+import { arDZ } from 'date-fns/locale';
 const AdminBookings = () => {
   const { axiosInstance } = useContext(MyContext);
   const [bookings, setBookings] = useState([]);
@@ -74,8 +76,8 @@ const AdminBookings = () => {
           customerName: getGuestName(booking),
           customerEmail: getGuestEmail(booking),
           customerPhone: getGuestPhone(booking),
-          checkInDate: formatDate(booking.checkIn),
-          checkOutDate: formatDate(booking.checkOut),
+          checkInDate: format(new Date(booking.checkIn),  'dd/MM/yyyy', { locale: arDZ }),
+          checkOutDate: format(new Date(booking.checkOut),  'dd/MM/yyyy', { locale: arDZ }),
           displayPrice: `${getTotalPrice(booking)} جنية`,
           statusDisplay: getStatusLabel(booking.status)
         };
@@ -355,7 +357,37 @@ const AdminBookings = () => {
   if (loading && bookings.length === 0) {
     return <Loader />;
   }
+  
+  const handleClearAll = async () => {
+      const result = await Swal.fire({
+        title: 'تأكيد الحذف',
+        text: 'هل أنت متأكد من حذف جميع السجلات؟ لا يمكن التراجع عن هذا الإجراء.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'نعم، احذف!',
+        cancelButtonText: 'إلغاء',
+        reverseButtons: true,
+      });
+  
+      if (result.isConfirmed) {
+        try {
+           await axiosInstance.delete('/booking/clear', {
+            headers: {
+              token:localStorage.getItem("token")
+            },
+          });
 
+            Swal.fire('تم الحذف!', 'success');
+          await fetchBookings();
+          
+        } catch (error) {
+          Swal.fire('خطأ', error.message, 'error');
+        }
+      }
+    };
+  
+ 
+  
   return (
     <Box>
       <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
@@ -370,7 +402,15 @@ const AdminBookings = () => {
           {error}
         </Alert>
       )}
-      
+          <Button
+      variant="contained"
+      color="error"
+      startIcon={<DeleteIcon />}
+      onClick={handleClearAll}
+      sx={{ borderRadius: 2, px: 3, py: 1.5, boxShadow: 3 }}
+    >
+      حذف الكل
+    </Button>
       <Paper sx={{ height: 600, width: '100%' }}>
         <DataGrid
           rows={formattedBookings}

@@ -17,11 +17,12 @@ import {
   Card,
   CardContent,
   Grid,
-  Chip
+  Chip,
+  TextareaAutosize
 } from '@mui/material';
 import EmailIcon from '@mui/icons-material/Email';
 import CallIcon from '@mui/icons-material/Call';
-import logo from "../components/logo.png"
+import logo from "../components/logo.png";
 import { format } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import PrintIcon from '@mui/icons-material/Print';
@@ -40,7 +41,7 @@ const Checkout = () => {
 
   const [bookingDetails, setBookingDetails] = useState(null);
   const [chalet, setChalet] = useState(null);
-  const [guestInfo, setGuestInfo] = useState({ fullName: '', email: '', phone: '' });
+  const [guestInfo, setGuestInfo] = useState({ fullName: '', email: '', phone: '', additionalDetails: '' });
   const [couponCode, setCouponCode] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState(null);
   const [discountAmount, setDiscountAmount] = useState(0);
@@ -48,8 +49,11 @@ const Checkout = () => {
   const [termsOpen, setTermsOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [formErrors, setFormErrors] = useState({ fullName: '', email: '', phone: '' });
   const [receipt, setReceipt] = useState(null);
   const [finalPrice, setFinalPrice] = useState(0);
+  const [depositAmount, setDepositAmount] = useState(0);
+  const [formIsValid, setFormIsValid] = useState(false);
 
   // load bookingDetails
   useEffect(() => {
@@ -58,6 +62,12 @@ const Checkout = () => {
     const parsedDetails = JSON.parse(stored);
     setBookingDetails(parsedDetails);
     setFinalPrice(parsedDetails.totalPrice);
+    
+    // حساب العربون كثُلث السعر الكامل مع تقريب للأعلى
+    const depositAmount = Math.ceil(parsedDetails.totalPrice / 3);
+
+    setDepositAmount(depositAmount);
+
   }, []);
 
   // fetch chalet
@@ -75,7 +85,8 @@ const Checkout = () => {
       setGuestInfo({
         fullName: userData.name,
         email: userData.email,
-        phone: userData.phone
+        phone: userData.phone,
+        additionalDetails: ''
       });
     }
   }, [isLogin, userData]);
@@ -94,6 +105,19 @@ const Checkout = () => {
     }
   }, [bookingDetails]);
 
+  // Check form validity
+  useEffect(() => {
+    if (isLogin) {
+      setFormIsValid(termsChecked);
+    } else {
+      const isValid = guestInfo.fullName.trim() !== '' && 
+                     guestInfo.email.trim() !== '' && 
+                     guestInfo.phone.trim() !== '' &&
+                     termsChecked;
+      setFormIsValid(isValid);
+    }
+  }, [guestInfo, termsChecked, isLogin]);
+
   const applyCoupon = async () => {
     if (!couponCode.trim()) return;
     try {
@@ -106,23 +130,75 @@ const Checkout = () => {
         : c.discountValue;
       setDiscountAmount(amt);
       setFinalPrice(bookingDetails.totalPrice - amt);
+      
+      // Recalculate deposit
+      const newFinalPrice = bookingDetails.totalPrice - amt;
+      const deposit = Math.ceil(newFinalPrice * 0.3);
+      const oneNightPrice = newFinalPrice / bookingDetails.totalNights;
+      setDepositAmount(Math.max(deposit, oneNightPrice));
+      
       Swal.fire('تم تطبيق الكوبون!', '', 'success');
     } catch {
       Swal.fire('رمز غير صحيح أو منتهي!', '', 'error');
     }
   };
 
+  const validateForm = () => {
+    let valid = true;
+    const errors = { fullName: '', email: '', phone: '' };
+    
+    // Validate fullName
+    if (!guestInfo.fullName.trim()) {
+      errors.fullName = 'الاسم مطلوب';
+      valid = false;
+    }
+    
+    // Validate email
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!guestInfo.email.trim()) {
+      errors.email = 'البريد الإلكتروني مطلوب';
+      valid = false;
+    } else if (!emailRegex.test(guestInfo.email)) {
+      errors.email = 'البريد الإلكتروني غير صحيح';
+      valid = false;
+    }
+    
+    // Validate phone
+    const phoneRegex = /^[0-9]{11}$/;
+    if (!guestInfo.phone.trim()) {
+      errors.phone = 'رقم الهاتف مطلوب';
+      valid = false;
+    } else if (!phoneRegex.test(guestInfo.phone)) {
+      errors.phone = 'رقم الهاتف غير صحيح (11 رقم)';
+      valid = false;
+    }
+    
+    setFormErrors(errors);
+    return valid;
+  };
+
   const handleSubmit = async () => {
-    if (!termsChecked) return setError('يجب الموافقة على الشروط والأحكام');
-    setError(''); setLoading(true);
+    if (!termsChecked) {
+      setError('يجب الموافقة على الشروط والأحكام');
+      return;
+    }
+    
+    if (!isLogin && !validateForm()) {
+      return;
+    }
+    
+    setError(''); 
+    setLoading(true);
 
     const payload = {
       chaletId: bookingDetails.chaletId,
       checkIn: bookingDetails.startDate.split('T')[0],
       checkOut: bookingDetails.endDate.split('T')[0],
       couponCode: appliedCoupon?.code || '',
-      guests: bookingDetails.guests || 1 // إضافة عدد الزوار
+      guests: bookingDetails.guestCount || 1,
+      additionalDetails: guestInfo.additionalDetails || ''
     };
+    
     if (!isLogin) Object.assign(payload, {
       name: guestInfo.fullName,
       email: guestInfo.email,
@@ -136,7 +212,7 @@ const Checkout = () => {
       const res = await axiosInstance.post('/booking', payload, headers);
       setReceipt(res.data.data);
       sessionStorage.clear();
-      Swal.fire('تم الطلب بنجاح', 'سنتواصل معك لارسال النقود على الرقم المسجل.', 'success');
+      Swal.fire('تم إرسال الطلب بنجاح', 'برجاء دفع العربون لتأكيد الحجز', 'success');
     } catch (e) {
       setError(e.response?.data?.message || 'خطأ في تأكيد الحجز');
     } finally {
@@ -168,7 +244,7 @@ const Checkout = () => {
           <Card sx={{ p: 2, position: 'relative', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
               <Typography variant="h5" sx={{ fontWeight: 'bold', color: '#1976d2' }}>
-                إيصال الحجز
+                تفاصيل طلب الحجز
               </Typography>
               <Box>
                 <IconButton
@@ -191,6 +267,18 @@ const Checkout = () => {
             </Box>
             <Divider sx={{ mb: 3 }} />
             
+            <Alert severity="info" sx={{ mb: 3 }}>
+              <Typography variant="subtitle1" fontWeight="bold">
+                تم إرسال طلب الحجز إلى الشركة ولم يتم الموافقة عليه حتى الآن
+              </Typography>
+              <Typography>
+                لتأكيد الحجز، يرجى دفع العربون بقيمة <strong>{depositAmount} جنية</strong> وإرسال صورة من التحويل إلى رقم الشركة
+              </Typography>
+              <Typography sx={{ mt: 1 }}>
+                رقم الحساب: <strong>01025582302</strong>
+              </Typography>
+            </Alert>
+            
             <Grid container spacing={2}>
               <Grid item xs={12}>
                 <Chip
@@ -209,7 +297,7 @@ const Checkout = () => {
               
               <Grid item xs={12} sm={6}>
                 <Typography sx={{ fontWeight: 'bold' }}>عدد الضيوف:</Typography>
-                <Typography>{bookingDetails.guests || 1} ضيف</Typography>
+                <Typography>{bookingDetails.guestCount || 1} ضيف</Typography>
               </Grid>
               
               <Grid item xs={12}>
@@ -275,59 +363,45 @@ const Checkout = () => {
                 <Typography sx={{ fontWeight: 'bold' }}>الهاتف:</Typography>
                 <Typography>{receipt.user?.phone || receipt.guestPhone}</Typography>
               </Grid>
-            </Grid>
-            
-
-
-          {/* Transfer instructions */}
-          <Alert severity="info" sx={{ mb:3 }}>
-                  <Typography variant="subtitle2">لتحويل الأموال:</Typography>
-                  <Typography>رقم الحساب: <b>01107973962</b></Typography>
-                  <Typography>ثم أرسل لنا صورة التحويل على الواتس.</Typography>
-                </Alert>
-
-
-
-
               
-
-
-
-
-         
-
-
-
+              {guestInfo.additionalDetails && (
+                <Grid item xs={12}>
+                  <Typography sx={{ fontWeight: 'bold' }}>تفاصيل إضافية:</Typography>
+                  <Typography>{guestInfo.additionalDetails}</Typography>
+                </Grid>
+              )}
+            </Grid>
 
             <Box
-    sx={{
-      textAlign: 'center',
-      mt: 2,
-      px: 2
-    }}
-  >
-    <Box
-      component="img"
-      src={logo}
-      alt="Rivella Explore"
-      sx={{ height: 60, width: 'auto', mb: 1, mx: 'auto' }}
-    />
-    <Typography variant="h6" fontWeight="bold" color="primary.main">
-      Rivella Explore
-    </Typography>
-    <Typography variant="body2" sx={{ mt: 0.5 }}>
-      <EmailIcon fontSize="small" sx={{ verticalAlign: 'middle', mr: 0.5 }} />
-      rivellaexplore1@gmail.com
-    </Typography>
-    <Typography variant="body2">
-      <CallIcon fontSize="small" sx={{ verticalAlign: 'middle', mr: 0.5 }} />
-      01107973962
-    </Typography>
-    <Typography variant="subtitle2" sx={{ mt: 2 }} color="text.secondary">
-      شكرًا لتعاملك مع شركة Rivella Explore
-    </Typography>
-  </Box>
-  <Alert severity="success" sx={{ mt: 3 }}>
+              sx={{
+                textAlign: 'center',
+                mt: 2,
+                px: 2
+              }}
+            >
+              <Box
+                component="img"
+                src={logo}
+                alt="Rivella Explore"
+                sx={{ height: 60, width: 'auto', mb: 1, mx: 'auto' }}
+              />
+              <Typography variant="h6" fontWeight="bold" color="primary.main">
+                Rivella Explore
+              </Typography>
+              <Typography variant="body2" sx={{ mt: 0.5 }}>
+                <EmailIcon fontSize="small" sx={{ verticalAlign: 'middle', mr: 0.5 }} />
+                rivellaexplore1@gmail.com
+              </Typography>
+              <Typography variant="body2">
+                <CallIcon fontSize="small" sx={{ verticalAlign: 'middle', mr: 0.5 }} />
+                01107973962
+              </Typography>
+              <Typography variant="subtitle2" sx={{ mt: 2 }} color="text.secondary">
+                شكرًا لتعاملك مع شركة Rivella Explore
+              </Typography>
+            </Box>
+            
+            <Alert severity="success" sx={{ mt: 3 }}>
               تم إرسال بيانات الطلب على بريدك الإلكتروني.
             </Alert>
             
@@ -343,7 +417,6 @@ const Checkout = () => {
               </Button>
             </Box>
           </Card>
-
         </Container>
       </>
     );
@@ -354,16 +427,85 @@ const Checkout = () => {
     <>
       <style>{printStyles}</style>
       <Container maxWidth="sm" sx={{ mt: 4, mb: 4 }}>
-        {error && <Alert severity="error" sx={{ mb:2 }}>{error}</Alert>}
+        {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
         <Card sx={{ overflow: 'visible', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}>
-          <CardContent sx={{ p:3 }}>
+          <CardContent sx={{ p: 3 }}>
             <Typography variant="h5" sx={{ fontWeight: 'bold', color: '#1976d2', mb: 2 }}>
               تأكيد الحجز
             </Typography>
-            <Divider sx={{ mb:3 }} />
+            <Divider sx={{ mb: 3 }} />
+
+            {/* Guest Info (stacked) - Always shown first */}
+            {!isLogin && (
+              <Box sx={{ mb: 3 }}>
+                <Typography variant="subtitle1" sx={{ mb: 1, fontWeight: 'bold' }}>
+                  معلومات الضيف
+                </Typography>
+                <Grid container spacing={2}>
+                  <Grid item xs={12}>
+                    <TextField
+                      label="الاسم الكامل"
+                      fullWidth
+                      value={guestInfo.fullName}
+                      onChange={e => setGuestInfo({...guestInfo, fullName: e.target.value})}
+                      error={!!formErrors.fullName}
+                      helperText={formErrors.fullName}
+                    />
+                  </Grid>
+                  <Grid item xs={12}>
+                    <TextField
+                      label="البريد الإلكتروني"
+                      fullWidth
+                      value={guestInfo.email}
+                      onChange={e => setGuestInfo({...guestInfo, email: e.target.value})}
+                      error={!!formErrors.email}
+                      helperText={formErrors.email}
+                    />
+                  </Grid>
+                  <Grid item xs={12}>
+                    <TextField
+                      label="رقم الهاتف"
+                      fullWidth
+                      value={guestInfo.phone}
+                      onChange={e => setGuestInfo({...guestInfo, phone: e.target.value})}
+                      error={!!formErrors.phone}
+                      helperText={formErrors.phone}
+                    />
+                  </Grid>
+                  <Grid item xs={12}>
+                    <TextField
+                      label="تفاصيل إضافية (اختيارية)"
+                      multiline
+                      rows={4}
+                      fullWidth
+                      placeholder="أي تفاصيل أو طلبات خاصة..."
+                      value={guestInfo.additionalDetails}
+                      onChange={e => setGuestInfo({...guestInfo, additionalDetails: e.target.value})}
+                    />
+                  </Grid>
+                </Grid>
+              </Box>
+            )}
+            
+            {isLogin && (
+              <Box sx={{ mb: 3 }}>
+                <Typography variant="subtitle1" sx={{ mb: 1, fontWeight: 'bold' }}>
+                  تفاصيل إضافية
+                </Typography>
+                <TextField
+                  label="تفاصيل إضافية (اختيارية)"
+                  multiline
+                  rows={4}
+                  fullWidth
+                  placeholder="أي تفاصيل أو طلبات خاصة..."
+                  value={guestInfo.additionalDetails}
+                  onChange={e => setGuestInfo({...guestInfo, additionalDetails: e.target.value})}
+                />
+              </Box>
+            )}
 
             {/* Chalet & dates */}
-            <Card variant="outlined" sx={{ mb:3, p:2, bgcolor: '#f5f9ff' }}>
+            <Card variant="outlined" sx={{ mb: 3, p: 2, bgcolor: '#f5f9ff' }}>
               <Grid container spacing={2} alignItems="center">
                 <Grid item xs={12}>
                   <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
@@ -437,15 +579,8 @@ const Checkout = () => {
               </Grid>
             </Card>
 
-            {/* Transfer instructions */}
-            <Alert severity="info" sx={{ mb:3 }}>
-              <Typography variant="subtitle2">لتحويل الأموال:</Typography>
-              <Typography>رقم الحساب: <b>01107973962</b></Typography>
-              <Typography>ثم أرسل لنا صورة التحويل على الواتس.</Typography>
-            </Alert>
-
             {/* Coupon (full-width stacking) */}
-            <Box sx={{ mb:3 }}>
+            <Box sx={{ mb: 3 }}>
               <Typography variant="subtitle1" sx={{ mb: 1, fontWeight: 'bold' }}>
                 كود الخصم
               </Typography>
@@ -475,135 +610,133 @@ const Checkout = () => {
               </Grid>
               
               {appliedCoupon && (
-                <Alert severity="success" sx={{ mt:2 }}>
+                <Alert severity="success" sx={{ mt: 2 }}>
                   كوبون مفعل: <b>{appliedCoupon.code}</b> — خصم {appliedCoupon.discountValue}
                   {appliedCoupon.discountType==='percentage'? '%' : ' جنية'}
                 </Alert>
               )}
             </Box>
 
-            {/* Guest Info (stacked) */}
-            {!isLogin && (
-              <Box sx={{ mb:3 }}>
-                <Typography variant="subtitle1" sx={{ mb: 1, fontWeight: 'bold' }}>
-                  معلومات الضيف
-                </Typography>
-                <Grid container spacing={2}>
-                  <Grid item xs={12}>
-                    <TextField
-                      label="الاسم الكامل"
-                      fullWidth
-                      value={guestInfo.fullName}
-                      onChange={e => setGuestInfo({...guestInfo, fullName:e.target.value})}
+            {/* Terms & Conditions - Simplified with Modal */}
+            <Box sx={{ mb: 3 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                <FormControlLabel
+                  control={
+                    <Checkbox 
+                      checked={termsChecked}
+                      onChange={(e) => setTermsChecked(e.target.checked)}
                     />
-                  </Grid>
-                  <Grid item xs={12} sm={6}>
-                    <TextField
-                      label="البريد الإلكتروني"
-                      fullWidth
-                      value={guestInfo.email}
-                      onChange={e => setGuestInfo({...guestInfo, email:e.target.value})}
-                    />
-                  </Grid>
-                  <Grid item xs={12} sm={6}>
-                    <TextField
-                      label="رقم الهاتف"
-                      fullWidth
-                      value={guestInfo.phone}
-                      onChange={e => setGuestInfo({...guestInfo, phone:e.target.value})}
-                    />
-                  </Grid>
-                </Grid>
+                  }
+                  label="أوافق على الشروط والأحكام"
+                />
+                <Button 
+                  color="primary"
+                  onClick={() => setTermsOpen(true)}
+                  sx={{ mr: 1, textDecoration: 'underline', fontWeight: 'normal' }}
+                >
+                  قراءة الشروط والأحكام
+                </Button>
               </Box>
-            )}
-
-            {/* Terms & Conditions */}
-            <Box sx={{ mb:3 }}>
-              <FormControlLabel
-                control={
-                  <Checkbox
-                    checked={termsChecked}
-                    onChange={e => setTermsChecked(e.target.checked)}
-                  />
-                }
-                label={
-                  <>
-                    أوافق على{' '}
-                    <Button 
-                      size="small" 
-                      color="primary"
-                      sx={{ textDecoration: 'underline' }}
-                      onClick={() => setTermsOpen(true)}
-                    >
-                      الشروط والأحكام
-                    </Button>
-                  </>
-                }
-              />
             </Box>
 
-            {/* Submit */}
-            <Button
-              variant="contained"
-              color="primary"
-              fullWidth
-              size="large"
-              sx={{ py: 1.5, fontSize: '1.1rem' }}
-              disabled={
-                (!isLogin && (!guestInfo.fullName||!guestInfo.email||!guestInfo.phone))
-                || !termsChecked
-              }
-              onClick={handleSubmit}
-            >
-              تأكيد الحجز
-            </Button>
+            {/* Confirm Button */}
+            <Box sx={{ mt: 2 }}>
+              <Button 
+                variant="contained" 
+                color="primary" 
+                fullWidth 
+                size="large"
+                onClick={handleSubmit}
+                disabled={!formIsValid}
+                sx={{ py: 1.5 }}
+              >
+                تأكيد الحجز
+              </Button>
+            </Box>
           </CardContent>
         </Card>
       </Container>
 
-      {/* Terms Modal */}
+      {/* Terms and Conditions Modal */}
       <Modal
         open={termsOpen}
         onClose={() => setTermsOpen(false)}
         closeAfterTransition
         BackdropComponent={Backdrop}
-        BackdropProps={{ timeout: 300 }}
+        BackdropProps={{
+          timeout: 500,
+        }}
       >
         <Fade in={termsOpen}>
-          <Paper sx={{
-            position:'absolute', top:'50%', left:'50%',
-            transform:'translate(-50%,-50%)',
-            p:4, width: { xs: '90%', sm: 400 }, maxHeight: '80vh', overflow:'auto',
+          <Box sx={{
+            position: 'absolute',
+            top: '50%',
+            left: '50%',
+            transform: 'translate(-50%, -50%)',
+            width: { xs: '90%', sm: 600 },
+            bgcolor: 'background.paper',
             borderRadius: 2,
-            boxShadow: 24
+            boxShadow: 24,
+            p: 4,
+            maxHeight: '80vh',
+            overflow: 'auto'
           }}>
-            <Typography variant="h6" gutterBottom sx={{ fontWeight: 'bold', color: 'primary.main' }}>
+            <Typography variant="h6" component="h2" sx={{ mb: 2, fontWeight: 'bold' }}>
               الشروط والأحكام
             </Typography>
-            <Divider sx={{ mb:2 }}/>
-            <Box sx={{ mb: 2 }}>
-              {chalet.terms.map(t => (
-                <Card key={t._id} sx={{ mb:1, p: 1, bgcolor: t.allowed ? '#f0f7ff' : '#fff0f0' }}>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Typography variant="subtitle2">{t.term}</Typography>
-                    <Chip 
-                      size="small"
-                      label={t.allowed ? 'مسموح' : 'غير مسموح'}
-                      color={t.allowed ? 'success' : 'error'}
-                    />
-                  </Box>
-                </Card>
-              ))}
-            </Box>
-            <Box sx={{ textAlign:'center', mt:2 }}>
-              <Button 
-                variant="contained"
-                onClick={() => setTermsOpen(false)}
-              >
-                إغلاق
-              </Button>
-            </Box>
-          </Paper>
+            <Typography variant="subtitle1" gutterBottom sx={{ fontWeight: 'bold', color: 'primary.main' }}>
+              ملاحظات خاصه بالحجوزات:
+            </Typography>
+            <ol style={{ paddingRight: '20px', marginTop: '5px' }}>
+              <li>لا يتم تأكيد الحجز الا بدفع مقدم الحجز ، قيمه المقدم هي ثلث قيمه الحجز بحد ادني قيمه حجز ليله</li>
+              <li>اسعار الوحدات تختلف باختلاف الفترات خصوصا في فترات الاعياد والمناسبات الخاصه</li>
+              <li>بعد دفع المقدم يصلك من الموقع ايميل بتأكيد الحجز و ارسال كافه التفاصيل</li>
+              <li>يتواصل مع حضرتك أحد مسؤولي التسليم خلال ٢٤ ساعه لتنسيق استلام الوحده</li>
+            </ol>
+            
+            <Divider sx={{ my: 2 }} />
+            
+            <Typography variant="subtitle1" gutterBottom sx={{ fontWeight: 'bold', color: 'primary.main' }}>
+              شروط و احكام الحجز:
+            </Typography>
+            <ol style={{ paddingRight: '20px', marginTop: '5px' }}>
+              <li>يلتزم المستأجر بالعدد الاقصي للأفراد الموضح في كل وحده ولا يحق للمستأجر استضافه اي أفراد اضافيه غير العدد المتفق عند الحجز.</li>
+              <li>يلتزم المستأجر بميعاد الاستلام و التسلم المتفق عليه قبل الوصول طبقا للائحة الإيجارية الخاصة بالقرية السياحية.</li>
+              <li>لا يتم تأكيد الحجز قبل دفع مبلغ مقدم الحجز الموضح اعلاه </li>
+              <li>يسدد المستأجر باقي القيمة الايجارية المستحقة كاملة عند استلام الوحدة من مسؤول الحجوزات.</li>
+              <li>يلتزم المستأجر بالمحافظة على الوحدة و محتوياتها اثناء فترة استخدامها بحالة جيدة و نظيفة.</li>
+              <li>يلتزم المستأجر بعدم الاساءة الى سمعة المكان او الشركة بأي وسيلة من وسائل التواصل الاجتماعي.</li>
+              <li>يلتزم المستأجر بعدم احداث اي اتلاف بالوحدة او محتوياتها و اذا حدث يتحمل قيمتها.</li>
+              <li>عند التأخر عن موعد تسليم الوحدة تحتسب غرامة تأخير.</li>
+              <li>يلتزم المستأجر بعدم اصطحاب الحيوانات الاليفة او احضار بضائع غير قانونية او مخدرات او سلاح.</li>
+              <li>تكون مسئولية الامن و الضيوف و المحافظة على الممتلكات الشخصية هي مسئولية المستأجر.</li>
+            </ol>
+            
+            <Divider sx={{ my: 2 }} />
+            
+            <Typography variant="subtitle1" gutterBottom sx={{ fontWeight: 'bold', color: 'primary.main' }}>
+              سياسة الإلغاء:
+            </Typography>
+            <ol style={{ paddingRight: '20px', marginTop: '5px' }}>
+              <li>في حالة إلغاء الحجز قبل الموعد المحدد ب 10 أيام يسترد العميل كامل المبلغ المدفوع.</li>
+              <li>في حالة إلغاء الحجز قبل الموعد المحدد ب 7 أيام يسترد العميل 75% من قيمة المقدم المدفوع.</li>
+              <li>في حالة إلغاء الحجز قبل الموعد المحدد ب 3 أيام يسترد العميل 50% من قيمة المقدم المدفوع.</li>
+              <li>في حالة إلغاء الحجز قبل الموعد المحدد بأقل من 3 أيام لا يسترد العميل قيمة المقدم المدفوع.</li>
+            </ol>
+            
+            <Button 
+              variant="contained" 
+              color="primary" 
+              sx={{ mt: 2 }} 
+              onClick={() => {
+                setTermsChecked(true);
+                setTermsOpen(false);
+              }}
+              fullWidth
+            >
+              موافق على الشروط والأحكام
+            </Button>
+          </Box>
         </Fade>
       </Modal>
     </>

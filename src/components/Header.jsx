@@ -1,6 +1,6 @@
 // src/components/Header.js
 import React, { useState } from 'react';
-import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useLocation } from 'react-router-dom';
 import {
   AppBar,
   Box,
@@ -35,13 +35,13 @@ import {
   PersonAdd
 } from '@mui/icons-material';
 import { useMyContext } from '../context/MyContext';
-// استيراد اللوجو من نفس المجلد
 import logo from './logo.png';
 
 const Header = () => {
   const { isLogin, userData, logout } = useMyContext();
   const theme = useTheme();
   const navigate = useNavigate();
+  const location = useLocation(); // استخدام useLocation لمعرفة المسار الحالي
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   
   const [anchorEl, setAnchorEl] = useState(null);
@@ -56,34 +56,72 @@ const Header = () => {
     navigate('/');
   };
 
+  // تحديد ما إذا كان العنصر نشطًا أم لا
+  const isActive = (path) => {
+    // تحقق من المسار الرئيسي فقط إذا كان المسار الحالي هو '/'
+    if (path === '/' && location.pathname === '/') {
+      return true;
+    }
+    // لبقية المسارات، نتحقق إذا كان المسار الحالي يبدأ بالمسار المعني
+    // هذا يعني أن المسار /filter/advanced سيجعل زر البحث نشطًا
+    return path !== '/' && location.pathname.startsWith(path);
+  };
+
   const menuItems = [
     { text: 'الرئيسية',   icon: <Home />,               path: '/' },
     { text: 'البحث',      icon: <FilterAlt />,          path: '/filter' },
     { text: 'المدن',      icon: <LocationCityIcon />,   path: '/cities' },
     { text: 'القرى',      icon: <HolidayVillageIcon />, path: '/villages' },
     { text: 'المفضلة',    icon: <Favorite />,           path: '/wishlist' },
-    { text: 'تواصل معنا', icon: <ContactSupportIcon />,path: '/contact' },
+    { text: 'تواصل معنا', icon: <ContactSupportIcon />, path: '/contact' },
   ];
 
+  // تنسيق العنصر النشط
+  const activeStyle = {
+    color: theme.palette.primary.main,
+    borderBottom: `3px solid ${theme.palette.primary.main}`,
+    fontWeight: 'bold',
+    borderRadius: 0,
+    paddingBottom: '8px',
+    marginBottom: '-3px'
+  };
+
+  // محتوى الدروج
   const drawerContent = (
     <Box sx={{ width: 250 }} role="presentation" onClick={handleDrawerToggle}>
-      <Box sx={{ display: 'flex', justifyContent: 'center', p: 2 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', p: 2 }}>
+        <Typography
+          variant="h6"
+          sx={{
+            color: theme.palette.primary.main,
+            fontWeight: 'bold',
+            mr: 1
+          }}
+        >
+          Rivella Explore
+        </Typography>
         <Box
           component="img"
           src={logo}
           alt="ريفــيلا للشاليهات"
-          sx={{
-            height: 80,
-            width: 'auto',
-          }}
+          sx={{ height: 40, width: 'auto' }}
         />
-       
       </Box>
       <Divider />
       <List>
         {menuItems.map(item => (
           <ListItem key={item.text} disablePadding>
-            <ListItemButton component={RouterLink} to={item.path}>
+            <ListItemButton 
+              component={RouterLink} 
+              to={item.path}
+              sx={isActive(item.path) ? { 
+                backgroundColor: theme.palette.action.selected,
+                color: theme.palette.primary.main,
+                '& .MuiListItemIcon-root': {
+                  color: theme.palette.primary.main
+                }
+              } : {}}
+            >
               <ListItemIcon>{item.icon}</ListItemIcon>
               <ListItemText primary={item.text} />
             </ListItemButton>
@@ -92,13 +130,33 @@ const Header = () => {
         {!isLogin && (
           <>
             <ListItem disablePadding>
-              <ListItemButton component={RouterLink} to="/login">
+              <ListItemButton 
+                component={RouterLink} 
+                to="/login"
+                sx={isActive('/login') ? { 
+                  backgroundColor: theme.palette.action.selected,
+                  color: theme.palette.primary.main,
+                  '& .MuiListItemIcon-root': {
+                    color: theme.palette.primary.main
+                  }
+                } : {}}
+              >
                 <ListItemIcon><Login /></ListItemIcon>
                 <ListItemText primary="تسجيل الدخول" />
               </ListItemButton>
             </ListItem>
             <ListItem disablePadding>
-              <ListItemButton component={RouterLink} to="/register">
+              <ListItemButton 
+                component={RouterLink} 
+                to="/register"
+                sx={isActive('/register') ? { 
+                  backgroundColor: theme.palette.action.selected,
+                  color: theme.palette.primary.main,
+                  '& .MuiListItemIcon-root': {
+                    color: theme.palette.primary.main
+                  }
+                } : {}}
+              >
                 <ListItemIcon><PersonAdd /></ListItemIcon>
                 <ListItemText primary="إنشاء حساب جديد" />
               </ListItemButton>
@@ -108,7 +166,17 @@ const Header = () => {
         {isLogin && (
           <>
             <ListItem disablePadding>
-              <ListItemButton component={RouterLink} to="/profile">
+              <ListItemButton 
+                component={RouterLink} 
+                to="/profile"
+                sx={isActive('/profile') ? { 
+                  backgroundColor: theme.palette.action.selected,
+                  color: theme.palette.primary.main,
+                  '& .MuiListItemIcon-root': {
+                    color: theme.palette.primary.main
+                  }
+                } : {}}
+              >
                 <ListItemIcon><Person /></ListItemIcon>
                 <ListItemText primary="الحساب الشخصي" />
               </ListItemButton>
@@ -139,40 +207,22 @@ const Header = () => {
             px: { xs: 1, md: 2 }
           }}
         >
-          {/* Logo + Title Desktop */}
-          {!isMobile && 
-             <Box
-             component={RouterLink}
-             to="/"
-             sx={{
-               display: 'flex',
-               alignItems: 'center',          // توسيط عرضي
-               justifyContent: 'center',      // توسيط عمودي
-               textDecoration: 'none',
-               height: '100%',                // ياخد كامل ارتفاع الأب (Toolbar مثلاً)
-               px: 2,                         // مسافة أفقية صغيرة
-             }}
-           >
-             <Typography
-               variant="h6"
-               sx={{
-                 color: theme.palette.primary.main,
-                 fontWeight: 'bold',
-                 mb: 1  ,
-                 mt:4                      // مسافة بين النص والصورة
-               }}
-             >
-               Rivella Explore
-             </Typography>
-             <Box
-               component="img"
-               src={logo}
-               alt="ريفــيلا للشاليهات"
-               sx={{ height: 60 }}
-             />
-           </Box>
-           
-          }
+          {/* Desktop: Logo + Title */}
+          {!isMobile && (
+            <Box
+              component={RouterLink}
+              to="/"
+              sx={{ display: 'flex', alignItems: 'center', textDecoration: 'none', px: 2 }}
+            >
+              <Typography
+                variant="h6"
+                sx={{ color: theme.palette.primary.main, fontWeight: 'bold', mr: 1, mt: 1 }}
+              >
+                Rivella Explore
+              </Typography>
+              <Box component="img" src={logo} alt="ريفــيلا للشاليهات" sx={{ height: 50 }} />
+            </Box>
+          )}
 
           {/* Mobile menu */}
           {isMobile && (
@@ -188,37 +238,31 @@ const Header = () => {
                 <MenuIcon />
               </IconButton>
               <Drawer
-                anchor="right"
+                anchor="left"
                 open={mobileOpen}
                 onClose={handleDrawerToggle}
               >
                 {drawerContent}
               </Drawer>
-              {/* Logo Mobile */}
+
+              {/* Mobile Logo + Title */}
               <Box
                 component={RouterLink}
                 to="/"
-                sx={{
-                  flexGrow: 1,
-                  display: 'flex',
-                  justifyContent: 'center',
-                  textDecoration: 'none',
-                }}
+                sx={{ flexGrow: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' }}
               >
-                <Box
-                  component="img"
-                  src={logo}
-                  alt="ريفــيلا للشاليهات"
-                  sx={{
-                    height: 80,
-                    width: 'auto',
-                  }}
-                />
+                <Typography
+                  variant="h6"
+                  sx={{ color: theme.palette.primary.main, fontWeight: 'bold', mr: 1 }}
+                >
+                  Rivella Explore
+                </Typography>
+                <Box component="img" src={logo} alt="ريفــيلا للشاليهات" sx={{ height: 30, width: 'auto' }} />
               </Box>
             </>
           )}
 
-          {/* Desktop menu items */}
+          {/* Desktop menu items and auth buttons */}
           {!isMobile && (
             <>
               <Box sx={{ flexGrow: 1, display: 'flex', justifyContent: 'center' }}>
@@ -228,7 +272,10 @@ const Header = () => {
                     component={RouterLink}
                     to={item.path}
                     color="inherit"
-                    sx={{ mx: 1 }}
+                    sx={{ 
+                      mx: 1,
+                      ...(isActive(item.path) ? activeStyle : {})
+                    }}
                     startIcon={item.icon}
                   >
                     {item.text}
@@ -239,10 +286,11 @@ const Header = () => {
               <Box sx={{ flexGrow: 0 }}>
                 {isLogin ? (
                   <>
-                    <Button
-                      startIcon={<Person />}
-                      onClick={handleMenu}
+                    <Button 
+                      startIcon={<Person />} 
+                      onClick={handleMenu} 
                       color="inherit"
+                      sx={isActive('/profile') ? activeStyle : {}}
                     >
                       {userData?.name || 'حسابي'}
                     </Button>
@@ -253,17 +301,11 @@ const Header = () => {
                       anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
                       transformOrigin={{ vertical: 'top', horizontal: 'right' }}
                     >
-                      <MenuItem component={RouterLink} to="/profile" onClick={handleClose}>
-                        الحساب الشخصي
-                      </MenuItem>
+                      <MenuItem component={RouterLink} to="/profile" onClick={handleClose}>الحساب الشخصي</MenuItem>
                       {userData?.role === 'admin' && (
-                        <MenuItem component={RouterLink} to="/admin" onClick={handleClose}>
-                          لوحة الإدارة
-                        </MenuItem>
+                        <MenuItem component={RouterLink} to="/admin" onClick={handleClose}>لوحة الإدارة</MenuItem>
                       )}
-                      <MenuItem onClick={handleLogout}>
-                        تسجيل الخروج
-                      </MenuItem>
+                      <MenuItem onClick={handleLogout}>تسجيل الخروج</MenuItem>
                     </Menu>
                   </>
                 ) : (
@@ -273,6 +315,7 @@ const Header = () => {
                       to="/login"
                       color="inherit"
                       startIcon={<Login />}
+                      sx={isActive('/login') ? activeStyle : {}}
                     >
                       تسجيل الدخول
                     </Button>
@@ -281,7 +324,10 @@ const Header = () => {
                       to="/register"
                       color="inherit"
                       startIcon={<PersonAdd />}
-                      sx={{ ml: 1 }}
+                      sx={{ 
+                        ml: 1,
+                        ...(isActive('/register') ? activeStyle : {})
+                      }}
                     >
                       إنشاء حساب جديد
                     </Button>

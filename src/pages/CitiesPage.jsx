@@ -66,9 +66,7 @@ const CitiesPage = () => {
               />
               <CardContent sx={{ flexGrow: 1 }}>
                 <Typography variant="h6">{city.name}</Typography>
-                <Typography variant="body2" color="text.secondary" noWrap>
-                  {city.description}
-                </Typography>
+                
               </CardContent>
               <CardActions>
                 <Button

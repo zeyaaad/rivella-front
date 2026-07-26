@@ -24,6 +24,48 @@ const FilterPanel = () => {
   const [loading, setLoading] = useState(false);
   const [loadingVillages, setLoadingVillages] = useState(false);
 
+  // Session Storage Keys (same as in Filter.jsx)
+  const FILTER_SESSION_KEY = 'chalet_filters';
+  const PAGE_SESSION_KEY = 'chalet_current_page';
+
+  // Save filters to session storage
+  const saveFiltersToSession = (filtersData) => {
+    try {
+      if (filtersData && Object.keys(filtersData).length > 0) {
+        const hasActiveFilters = Object.values(filtersData).some(value => 
+          value !== '' && value !== null && value !== undefined
+        );
+        if (hasActiveFilters) {
+          sessionStorage.setItem(FILTER_SESSION_KEY, JSON.stringify(filtersData));
+        }
+      }
+    } catch (error) {
+      console.error('Error saving filters to session storage:', error);
+    }
+  };
+
+  // Clear session storage
+  const clearSessionStorage = () => {
+    try {
+      sessionStorage.removeItem(FILTER_SESSION_KEY);
+      sessionStorage.removeItem(PAGE_SESSION_KEY);
+    } catch (error) {
+      console.error('Error clearing session storage:', error);
+    }
+  };
+
+  // Handle reset filters
+  const handleResetFilters = () => {
+    // Clear session storage first
+    clearSessionStorage();
+    
+    // Reset filters in context
+    resetFilters();
+    
+    // Reset local price range state
+    setPriceRange([0, 100000]);
+  };
+
   // Fetch cities once on mount
   useEffect(() => {
     const fetchCities = async () => {
@@ -65,13 +107,31 @@ const FilterPanel = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters.city]);
 
-  // Update price range handler
+  // Update price range from filters (for initialization from session storage)
+  useEffect(() => {
+    if (filters.priceMin !== undefined && filters.priceMax !== undefined) {
+      setPriceRange([filters.priceMin, filters.priceMax]);
+    }
+  }, [filters.priceMin, filters.priceMax]);
+
+  // Save filters whenever they change
+  useEffect(() => {
+    saveFiltersToSession(filters);
+  }, [filters]);
+
+  // Update price range handler with immediate session storage save
   const handlePriceChange = (event, newValue) => {
     setPriceRange(newValue);
-    // Delay updating filters to avoid excessive API calls while sliding
-    if (newValue[0] !== filters.priceMin || newValue[1] !== filters.priceMax) {
-      updateFilters({ priceMin: newValue[0], priceMax: newValue[1] });
-    }
+    const updatedFilters = { ...filters, priceMin: newValue[0], priceMax: newValue[1] };
+    updateFilters({ priceMin: newValue[0], priceMax: newValue[1] });
+    saveFiltersToSession(updatedFilters);
+  };
+
+  // Handle other filter changes with session storage save
+  const handleFilterChange = (filterUpdate) => {
+    const updatedFilters = { ...filters, ...filterUpdate };
+    updateFilters(filterUpdate);
+    saveFiltersToSession(updatedFilters);
   };
 
   if (loading) return <Loader />;
@@ -86,10 +146,8 @@ const FilterPanel = () => {
         <Button 
           startIcon={<RestartAlt />} 
           color="secondary" 
-          onClick={() => { 
-            resetFilters(); 
-            setPriceRange([0, 5000]); 
-          }}
+          onClick={handleResetFilters}
+          variant="outlined"
         >
           إعادة ضبط
         </Button>
@@ -103,7 +161,7 @@ const FilterPanel = () => {
           labelId="city-label"
           value={filters.city || ''}
           label="المدينة"
-          onChange={e => updateFilters({ city: e.target.value, village: '' })}
+          onChange={e => handleFilterChange({ city: e.target.value, village: '' })}
         >
           <MenuItem value=""><em>جميع المدن</em></MenuItem>
           {cities.map(c => <MenuItem key={c._id} value={c._id}>{c.name}</MenuItem>)}
@@ -121,7 +179,7 @@ const FilterPanel = () => {
           labelId="village-label"
           value={filters.village || ''}
           label="القرية/الحي"
-          onChange={e => updateFilters({ village: e.target.value })}
+          onChange={e => handleFilterChange({ village: e.target.value })}
         >
           <MenuItem value=""><em>جميع القرى</em></MenuItem>
           {villages.map(v => <MenuItem key={v._id} value={v._id}>{v.name}</MenuItem>)}
@@ -135,7 +193,7 @@ const FilterPanel = () => {
           labelId="bedrooms-label"
           value={filters.bedrooms || ''}
           label="عدد الغرف"
-          onChange={e => updateFilters({ bedrooms: e.target.value })}
+          onChange={e => handleFilterChange({ bedrooms: e.target.value })}
         >
           <MenuItem value=""><em>الكل</em></MenuItem>
           {[1,2,3,4,5,6].map(n => (

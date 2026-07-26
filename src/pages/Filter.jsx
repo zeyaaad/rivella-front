@@ -1,5 +1,5 @@
 // src/pages/Filter.jsx
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Container, Typography, Box, Grid, Card, Pagination, useMediaQuery } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { useMyContext } from '../context/MyContext';
@@ -8,33 +8,132 @@ import ChaletCard from '../components/ChaletCard';
 import Loader from '../components/Loader';
 
 const Filter = () => {
-  const { axiosInstance, filters } = useMyContext();
+  const { axiosInstance, filters, updateFilters } = useMyContext();
   const [loading, setLoading] = useState(false);
   const [loadingResults, setLoadingResults] = useState(false);
   const [filteredChalets, setFilteredChalets] = useState([]);
+  const [isInitialized, setIsInitialized] = useState(false);
   
   // Pagination states
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalResults, setTotalResults] = useState(0);
   
+  // Ref to track if this is the first load
+  const isFirstLoad = useRef(true);
+  
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+
+  // Session Storage Keys
+  const FILTER_SESSION_KEY = 'chalet_filters';
+  const PAGE_SESSION_KEY = 'chalet_current_page';
+  const SCROLL_POSITION_KEY = 'chalet_scroll_position';
+
+  // Save current state to session storage
+  const saveToSessionStorage = (filtersData, currentPage, scrollPosition = null) => {
+    try {
+      if (filtersData && Object.keys(filtersData).length > 0) {
+        const hasActiveFilters = Object.values(filtersData).some(value => 
+          value !== '' && value !== null && value !== undefined
+        );
+        if (hasActiveFilters) {
+          sessionStorage.setItem(FILTER_SESSION_KEY, JSON.stringify(filtersData));
+        } else {
+          sessionStorage.removeItem(FILTER_SESSION_KEY);
+        }
+      }
+      
+      if (currentPage > 1) {
+        sessionStorage.setItem(PAGE_SESSION_KEY, currentPage.toString());
+      } else {
+        sessionStorage.removeItem(PAGE_SESSION_KEY);
+      }
+      
+      if (scrollPosition !== null) {
+        sessionStorage.setItem(SCROLL_POSITION_KEY, scrollPosition.toString());
+      }
+    } catch (error) {
+      console.error('Error saving to session storage:', error);
+    }
+  };
+
+  // Load state from session storage
+  const loadFromSessionStorage = () => {
+    try {
+      const savedFilters = sessionStorage.getItem(FILTER_SESSION_KEY);
+      const savedPage = sessionStorage.getItem(PAGE_SESSION_KEY);
+      const savedScrollPosition = sessionStorage.getItem(SCROLL_POSITION_KEY);
+      
+      return {
+        filters: savedFilters ? JSON.parse(savedFilters) : {},
+        page: savedPage ? parseInt(savedPage, 10) : 1,
+        scrollPosition: savedScrollPosition ? parseInt(savedScrollPosition, 10) : 0
+      };
+    } catch (error) {
+      console.error('Error loading from session storage:', error);
+      return { filters: {}, page: 1, scrollPosition: 0 };
+    }
+  };
+
+  // Clear session storage
+  const clearSessionStorage = () => {
+    try {
+      sessionStorage.removeItem(FILTER_SESSION_KEY);
+      sessionStorage.removeItem(PAGE_SESSION_KEY);
+      sessionStorage.removeItem(SCROLL_POSITION_KEY);
+    } catch (error) {
+      console.error('Error clearing session storage:', error);
+    }
+  };
+
+  // Check if filters are empty (for reset detection)
+  const areFiltersEmpty = (filtersObj) => {
+    return Object.keys(filtersObj).length === 0 || 
+           Object.values(filtersObj).every(value => 
+             value === '' || value === null || value === undefined
+           );
+  };
+
+  // Save scroll position before navigation
+  const saveScrollPosition = () => {
+    const scrollPosition = window.pageYOffset;
+    sessionStorage.setItem(SCROLL_POSITION_KEY, scrollPosition.toString());
+  };
+
+  // Restore scroll position
+  const restoreScrollPosition = (position) => {
+    setTimeout(() => {
+      window.scrollTo(0, position);
+      // Clear the saved scroll position after restoring
+      sessionStorage.removeItem(SCROLL_POSITION_KEY);
+    }, 100);
+  };
 
   // Handle page change
   const handleChangePage = (event, newPage) => {
     setPage(newPage);
-    window.scrollTo({
-      top: document.getElementById('chalets-section').offsetTop - 100,
-      behavior: 'smooth'
-    });
+    saveToSessionStorage(filters, newPage);
+    
+    // Smooth scroll to chalets section
+    const chaletsSection = document.getElementById('chalets-section');
+    if (chaletsSection) {
+      chaletsSection.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start'
+      });
+    }
   };
 
   // Fetch chalets with pagination
   const fetchChalets = async (currentPage = 1, currentFilters = {}) => {
-    const isInitialFetch = Object.keys(currentFilters).length === 0;
+    const isInitialFetch = !isInitialized && Object.keys(currentFilters).length === 0;
     
-    isInitialFetch ? setLoading(true) : setLoadingResults(true);
+    if (isInitialFetch) {
+      setLoading(true);
+    } else {
+      setLoadingResults(true);
+    }
     
     try {
       // Convert filters object to URL parameters
@@ -42,6 +141,7 @@ const Filter = () => {
       
       // Add pagination parameters
       params.append('page', currentPage);
+      params.append('limit', '8'); // يمكنك تغيير العدد حسب احتياجك
       
       // Add any active filters
       Object.entries(currentFilters).forEach(([key, value]) => {
@@ -56,43 +156,105 @@ const Filter = () => {
         setFilteredChalets(response.data.data);
         setTotalPages(response.data.totalPages || 1);
         setTotalResults(response.data.total || 0);
+        
+        // Save current state to session storage
+        saveToSessionStorage(currentFilters, currentPage);
       }
     } catch (error) {
       console.error('Error fetching chalets:', error);
     } finally {
       setLoading(false);
       setLoadingResults(false);
+      if (!isInitialized) {
+        setIsInitialized(true);
+      }
     }
   };
 
-  // Fetch initial chalets on mount
+  // Initialize from session storage on mount
   useEffect(() => {
-    fetchChalets(1, {});
+    const initialize = async () => {
+      const { filters: savedFilters, page: savedPage, scrollPosition } = loadFromSessionStorage();
+      
+      // If we have saved filters, restore them to context
+      if (Object.keys(savedFilters).length > 0) {
+        updateFilters(savedFilters);
+      }
+      
+      // Set the saved page
+      setPage(savedPage);
+      
+      // Fetch chalets with saved data or defaults
+      await fetchChalets(savedPage, savedFilters);
+      
+      // Restore scroll position if returning from chalet details
+      if (scrollPosition > 0) {
+        restoreScrollPosition(scrollPosition);
+      }
+      
+      isFirstLoad.current = false;
+    };
+    
+    initialize();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Fetch filtered chalets whenever filters change
+  // Add event listener to save scroll position before navigation
   useEffect(() => {
-    // Reset to page 1 when filters change
-    setPage(1);
+    const handleBeforeUnload = () => {
+      saveScrollPosition();
+    };
+
+    // Listen for when user navigates to chalet details
+    const handleLinkClick = (e) => {
+      const link = e.target.closest('a');
+      if (link && link.href.includes('/chalet/')) {
+        saveScrollPosition();
+      }
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    document.addEventListener('click', handleLinkClick);
+
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      document.removeEventListener('click', handleLinkClick);
+    };
+  }, []);
+
+  // Fetch filtered chalets whenever filters change (except on initial load)
+  useEffect(() => {
+    // Skip if this is the initial mount or still loading
+    if (isFirstLoad.current || loading) return;
     
-    const timerId = setTimeout(() => {
-      fetchChalets(1, filters);
-    }, 300);
-    
-    return () => clearTimeout(timerId);
+    // If filters are reset (empty), clear session storage
+    if (areFiltersEmpty(filters)) {
+      clearSessionStorage();
+      setPage(1);
+      fetchChalets(1, {});
+    } else {
+      // Reset to page 1 when filters change
+      setPage(1);
+      const timerId = setTimeout(() => {
+        fetchChalets(1, filters);
+      }, 300); // Debounce API calls
+      
+      return () => clearTimeout(timerId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters]);
   
-  // Fetch chalets when page changes
+  // Fetch chalets when page changes (but not on initial mount)
   useEffect(() => {
-    // Don't refetch if it's the initial render
-    if (loading) return;
+    // Don't refetch if it's the initial render, still loading, or first load
+    if (isFirstLoad.current || loading || !isInitialized) return;
     
     const timerId = setTimeout(() => {
       fetchChalets(page, filters);
-    }, 300);
+    }, 100);
     
     return () => clearTimeout(timerId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page]);
 
   if (loading) return <Loader />;
@@ -104,7 +266,7 @@ const Filter = () => {
       </Typography>
 
       <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' } }}>
-        {/* Filter Panel - Now fixed while scrolling */}
+        {/* Filter Panel - Fixed while scrolling */}
         <Box
           sx={{
             width: { xs: '100%', md: '35%' },

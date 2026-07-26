@@ -126,10 +126,10 @@ const Register = () => {
         Swal.fire({
           icon: 'success',
           title: 'تم التسجيل',
-          text: 'تم إرسال كود التحقق إلى بريدك الإلكتروني',
+          text: 'تم انشاء الحساب بنجاح',
           confirmButtonText: 'حسناً'
         }).then(() => {
-          navigate('/verify-email', { state: { email: formData.email } });
+          navigate('/login');
         });
       }
     } catch (error) {

@@ -66,9 +66,7 @@ const VillagesPage = () => {
               />
               <CardContent sx={{ flexGrow: 1 }}>
                 <Typography variant="h6">{village.name}</Typography>
-                <Typography variant="body2" color="text.secondary" noWrap>
-                  {village.description}
-                </Typography>
+              
                 <Typography variant="caption" display="block" sx={{ mt: 1 }}>
                   تابع للمدينة: {village.city?.name}
                 </Typography>

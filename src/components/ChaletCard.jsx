@@ -113,7 +113,7 @@ const ChaletCard = ({ chalet, inWishlist = false }) => {
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
-      <ImageContainer>
+      <ImageContainer  onClick={handleViewDetails} >
         <PriceTag>
           <Typography component="span" fontWeight="bold">
             {chalet.price} ج.م
@@ -139,6 +139,7 @@ const ChaletCard = ({ chalet, inWishlist = false }) => {
         </IconButton>
 
         <HoverCardMedia
+        onClick={handleViewDetails}
           component="img"
           image={chalet.mainImg || '/placeholder-chalet.jpg'}
           alt={chalet.name}

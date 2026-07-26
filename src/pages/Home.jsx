@@ -21,7 +21,9 @@ import {
   MenuItem,
   TextField,
   InputLabel,
-  InputAdornment
+  InputAdornment ,
+  CardMedia,
+  CardActions
 } from '@mui/material';
 
 import HomeIcon from '@mui/icons-material/Home';
@@ -65,9 +67,6 @@ const Home = () => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   
-  // For sticky search container
-  const [isSticky, setIsSticky] = useState(false);
-  
   // Pagination state
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -98,22 +97,6 @@ const Home = () => {
       subtitle: "شاليهات مجهزة بالكامل لاستضافة العائلة والأصدقاء"
     }
   ];
-
-  // Setup scroll event listener for sticky search container
-  useEffect(() => {
-    const handleScroll = () => {
-      const searchContainer = document.getElementById('search-container');
-      if (searchContainer) {
-        const triggerHeight = window.innerHeight * 0.7; // Show sticky after 70% of hero section
-        setIsSticky(window.scrollY > triggerHeight);
-      }
-    };
-    
-    window.addEventListener('scroll', handleScroll);
-    return () => {
-      window.removeEventListener('scroll', handleScroll);
-    };
-  }, []);
 
   // Fetch cities and villages
   useEffect(() => {
@@ -168,12 +151,20 @@ const Home = () => {
           setFeaturedChalets(chaletsResponse.data.data);
         }
 
+        // Fetch all villages if none selected
+        if (!villages.length) {
+          const villagesRes = await axiosInstance.get('/village');
+          if (villagesRes.data.success) {
+            setVillages(villagesRes.data.data);
+          }
+        }
+
         // Fetch popular chalets (assuming you have this endpoint, if not you can modify the filter)
-        const popularResponse = await axiosInstance.get('/chalet?limit=20&sort=-rating');
+        const popularResponse = await axiosInstance.get('/chalet?limit=15&sort=-rating');
         if (popularResponse.data.success) {
           setPopularChalets(popularResponse.data.data);
           setFilteredChalets(popularResponse.data.data);
-          setTotalPages(Math.ceil(popularResponse.data.total / 15));
+          setTotalPages(popularResponse.data.totalPages);
         }
       } catch (error) {
         console.error('Error fetching home data:', error);
@@ -183,7 +174,7 @@ const Home = () => {
     };
 
     fetchHomeData();
-  }, [axiosInstance]);
+  }, [axiosInstance, villages.length]);
 
   // Fetch chalets with pagination
   useEffect(() => {
@@ -281,36 +272,25 @@ const Home = () => {
     return <Loader />;
   }
 
-  // Search container component - will be used in both regular and sticky positions
-  const SearchContainer = ({ isSticky = false }) => (
+  // Search container component - will be used in regular position only (not sticky)
+  const SearchContainer = () => (
     <Paper 
-      elevation={isSticky ? 6 : 4} 
+      elevation={4} 
       sx={{ 
         p: { xs: 2, md: 4 }, 
-        borderRadius: isSticky ? '0 0 16px 16px' : '20px', 
+        borderRadius: '20px', 
         backgroundColor: 'white',
-        boxShadow: isSticky ? '0 5px 20px rgba(0,0,0,0.2)' : '0 10px 40px rgba(0,0,0,0.15)',
+        boxShadow: '0 10px 40px rgba(0,0,0,0.15)',
         backdropFilter: 'blur(20px)',
         zIndex: 10,
-        width: isSticky ? '100%' : 'auto',
+        width: 'auto',
         transition: 'all 0.2s ease',
-        animation: isSticky ? 'slideDown 0.1s ease' : 'none',
-        '@keyframes slideDown': {
-          '0%': {
-            transform: 'translateY(-100%)',
-            opacity: 0
-          },
-          '100%': {
-            transform: 'translateY(0)',
-            opacity: 1
-          }
-        }
       }}
     >
       <Typography 
-        variant={isSticky ? "h6" : "h5"} 
+        variant="h5" 
         component="h2" 
-        mb={isSticky ? 2 : 3} 
+        mb={3} 
         fontWeight="bold" 
         textAlign="center" 
         color="primary"
@@ -318,144 +298,23 @@ const Home = () => {
         <MapsHomeWorkIcon sx={{ 
           mr: 1, 
           verticalAlign: 'middle',
-          fontSize: isSticky ? '1.5rem' : '2rem',
+          fontSize: '2rem',
         }} />
         ابحث عن شاليهك المفضل
       </Typography>
       
-      <Grid container spacing={isSticky ? 2 : 3} justifyContent="center">
-        <Grid item xs={12} md={isSticky ? 3 : 4}>
-          <FormControl fullWidth variant="outlined">
-            <InputLabel id="city-label">المدينة</InputLabel>
-            <Select
-              labelId="city-label"
-              value={selectedCity}
-              label="المدينة"
-              onChange={(e) => setSelectedCity(e.target.value)}
-              startAdornment={
-                <InputAdornment position="start">
-                  <LocationCityIcon sx={{ color: theme.palette.primary.main }} />
-                </InputAdornment>
-              }
-              sx={{
-                borderRadius: '12px',
-                '& .MuiOutlinedInput-notchedOutline': {
-                  borderColor: 'rgba(0, 0, 0, 0.1)',
-                  borderWidth: '2px',
-                },
-                '&:hover .MuiOutlinedInput-notchedOutline': {
-                  borderColor: theme.palette.primary.light,
-                },
-                '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
-                  borderColor: theme.palette.primary.main,
-                },
-                fontSize: '1rem',
-                backgroundColor: 'rgba(0, 0, 0, 0.02)',
-              }}
-            >
-              <MenuItem value="">
-                <em>اختر المدينة</em>
-              </MenuItem>
-              {cities.map((city) => (
-                <MenuItem key={city._id} value={city._id}>
-                  {city.name}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-        </Grid>
+      <Grid container spacing={3} justifyContent="center">
+ 
         
-        <Grid item xs={12} md={isSticky ? 3 : 4}>
-          <FormControl fullWidth variant="outlined">
-            <InputLabel id="village-label">القرية</InputLabel>
-            <Select
-              labelId="village-label"
-              value={selectedVillage}
-              label="القرية"
-              onChange={(e) => setSelectedVillage(e.target.value)}
-              disabled={!selectedCity}
-              startAdornment={
-                <InputAdornment position="start">
-                  <HolidayVillageIcon sx={{ color: theme.palette.primary.main }} />
-                </InputAdornment>
-              }
-              sx={{
-                borderRadius: '12px',
-                '& .MuiOutlinedInput-notchedOutline': {
-                  borderColor: 'rgba(0, 0, 0, 0.1)',
-                  borderWidth: '2px',
-                },
-                '&:hover .MuiOutlinedInput-notchedOutline': {
-                  borderColor: theme.palette.primary.light,
-                },
-                '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
-                  borderColor: theme.palette.primary.main,
-                },
-                fontSize: '1rem',
-                backgroundColor: 'rgba(0, 0, 0, 0.02)',
-              }}
-            >
-              <MenuItem value="">
-                <em>اختر القرية</em>
-              </MenuItem>
-              {villages.map((village) => (
-                <MenuItem key={village._id} value={village._id}>
-                  {village.name}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-        </Grid>
-        
-        <Grid item xs={12} md={isSticky ? 3 : 4}>
-          <FormControl fullWidth variant="outlined">
-            <InputLabel id="bedrooms-label">عدد غرف النوم</InputLabel>
-            <Select
-              labelId="bedrooms-label"
-              value={bedrooms}
-              label="عدد غرف النوم"
-              onChange={(e) => setBedrooms(e.target.value)}
-              startAdornment={
-                <InputAdornment position="start">
-                  <BedIcon sx={{ color: theme.palette.primary.main }} />
-                </InputAdornment>
-              }
-              sx={{
-                borderRadius: '12px',
-                '& .MuiOutlinedInput-notchedOutline': {
-                  borderColor: 'rgba(0, 0, 0, 0.1)',
-                  borderWidth: '2px',
-                },
-                '&:hover .MuiOutlinedInput-notchedOutline': {
-                  borderColor: theme.palette.primary.light,
-                },
-                '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
-                  borderColor: theme.palette.primary.main,
-                },
-                fontSize: '1rem',
-                backgroundColor: 'rgba(0, 0, 0, 0.02)',
-              }}
-            >
-              <MenuItem value="">
-                <em>اختر عدد الغرف</em>
-              </MenuItem>
-              {[1, 2, 3, 4, 5, 6].map((num) => (
-                <MenuItem key={num} value={num}>
-                  {num}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-        </Grid>
-        
-        <Grid item xs={12} sm={isSticky ? 3 : 12} sx={{ mt: { xs: 1, md: isSticky ? 0 : 2 } }}>
+        <Grid item xs={12} sm={12} sx={{ mt: { xs: 1, md:2 } }}>
           <Box sx={{ display: 'flex', justifyContent: 'center', gap: 2, height: '100%' }}>
             <Button 
               variant="contained" 
               color="primary" 
-              onClick={handleFilter}
               startIcon={<SearchIcon />}
-              fullWidth={!isSticky}
+              fullWidth
+              component={Link}
+              to="/filter"
               sx={{ 
                 px: 3, 
                 py: 1.5, 
@@ -464,43 +323,12 @@ const Home = () => {
                 boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
                 textTransform: 'none',
                 fontWeight: 'bold',
-                flex: isSticky ? 1 : 'auto',
-                maxWidth: isSticky ? '100%' : '180px',
-                height: isSticky ? '100%' : 'auto',
-                '&:hover': {
-                  boxShadow: '0 6px 15px rgba(0,0,0,0.2)',
-                  transform: 'translateY(-2px)'
-                },
-                transition: 'all 0.3s ease'
+                
               }}
             >
               بحث
             </Button>
-            {!isSticky && (
-              <Button 
-                variant="outlined" 
-                color="secondary" 
-                onClick={handleResetFilters}
-                startIcon={<ClearIcon />}
-                sx={{ 
-                  px: 3, 
-                  py: 1.5, 
-                  borderRadius: '12px', 
-                  fontSize: '1rem',
-                  borderWidth: '2px',
-                  maxWidth: '150px',
-                  textTransform: 'none',
-                  fontWeight: 'bold',
-                  '&:hover': {
-                    borderWidth: '2px',
-                    transform: 'translateY(-2px)'
-                  },
-                  transition: 'all 0.3s ease'
-                }}
-              >
-                مسح
-              </Button>
-            )}
+     
           </Box>
         </Grid>
       </Grid>
@@ -509,22 +337,6 @@ const Home = () => {
 
   return (
     <Box sx={{ overflow: 'hidden' }}>
-      {/* Sticky Search Container - Only shows after scrolling */}
-      {isSticky && (
-        <Box 
-          sx={{ 
-            position: 'fixed', 
-            top: 0, 
-            left: 0, 
-            right: 0, 
-            zIndex: 1100,
-            width: '100%',
-          }}
-        >
-          <SearchContainer isSticky={true} />
-        </Box>
-      )}
-
       {/* Hero Section with Dynamic Slider */}
       <Box sx={{ position: 'relative', height: { xs: '60vh', md: '80vh' }, overflow: 'hidden' }}>
         {heroSlides.map((slide, index) => (
@@ -699,18 +511,33 @@ const Home = () => {
           مرحباً بك في Rivella Explore
           </Typography>
           <Typography variant="h6" component="p" color="text.secondary" mb={4} sx={{ maxWidth: '800px', mx: 'auto' }}>
-            استمتع بتجربة فريدة من نوعها مع أفضل الشاليهات في المملكة. نوفر لك خيارات متنوعة تناسب جميع الأذواق والميزانيات.
+            استمتع بتجربة فريدة من نوعها مع أفضل الشاليهات في مصر. نوفر لك خيارات متنوعة تناسب جميع الأذواق والميزانيات.
           </Typography>
         </Box>
 
-        {/* Statistics */}
+        {/* Statistics - MODIFIED: Added links to specific routes */}
         <Box mb={8}>
           <Typography variant="h4" component="h2" textAlign="center" gutterBottom color="primary" fontWeight="bold" mb={4}>
             إحصائيات عامة
           </Typography>
           <Grid container spacing={4} justifyContent="center">
             <Grid item xs={12} sm={4}>
-              <Card elevation={5} sx={{ borderRadius: '16px', height: '100%', transition: '0.3s', '&:hover': { transform: 'translateY(-8px)', boxShadow: '0 15px 30px rgba(0,0,0,0.15)' } }}>
+              <Card 
+                component={Link} 
+                to="/cities" 
+                elevation={5} 
+                sx={{ 
+                  borderRadius: '16px', 
+                  height: '100%', 
+                  transition: '0.3s', 
+                  '&:hover': { 
+                    transform: 'translateY(-8px)', 
+                    boxShadow: '0 15px 30px rgba(0,0,0,0.15)' 
+                  },
+                  textDecoration: 'none',
+                  cursor: 'pointer'
+                }}
+              >
                 <CardContent sx={{ textAlign: 'center', p: 4 }}>
                   <LocationCityIcon color="primary" sx={{ fontSize: 56, mb: 2 }} />
                   <Typography variant="h3" color="primary" fontWeight="bold">
@@ -721,7 +548,22 @@ const Home = () => {
               </Card>
             </Grid>
             <Grid item xs={12} sm={4}>
-              <Card elevation={5} sx={{ borderRadius: '16px', height: '100%', transition: '0.3s', '&:hover': { transform: 'translateY(-8px)', boxShadow: '0 15px 30px rgba(0,0,0,0.15)' } }}>
+              <Card 
+                component={Link} 
+                to="/villages" 
+                elevation={5} 
+                sx={{ 
+                  borderRadius: '16px', 
+                  height: '100%', 
+                  transition: '0.3s', 
+                  '&:hover': { 
+                    transform: 'translateY(-8px)', 
+                    boxShadow: '0 15px 30px rgba(0,0,0,0.15)' 
+                  },
+                  textDecoration: 'none',
+                  cursor: 'pointer'
+                }}
+              >
                 <CardContent sx={{ textAlign: 'center', p: 4 }}>
                   <HolidayVillageIcon color="primary" sx={{ fontSize: 56, mb: 2 }} />
                   <Typography variant="h3" color="primary" fontWeight="bold">
@@ -732,7 +574,22 @@ const Home = () => {
               </Card>
             </Grid>
             <Grid item xs={12} sm={4}>
-              <Card elevation={5} sx={{ borderRadius: '16px', height: '100%', transition: '0.3s', '&:hover': { transform: 'translateY(-8px)', boxShadow: '0 15px 30px rgba(0,0,0,0.15)' } }}>
+              <Card 
+                component={Link} 
+                to="/filter" 
+                elevation={5} 
+                sx={{ 
+                  borderRadius: '16px', 
+                  height: '100%', 
+                  transition: '0.3s', 
+                  '&:hover': { 
+                    transform: 'translateY(-8px)', 
+                    boxShadow: '0 15px 30px rgba(0,0,0,0.15)' 
+                  },
+                  textDecoration: 'none',
+                  cursor: 'pointer'
+                }}
+              >
                 <CardContent sx={{ textAlign: 'center', p: 4 }}>
                   <HomeIcon color="primary" sx={{ fontSize: 56, mb: 2 }} />
                   <Typography variant="h3" color="primary" fontWeight="bold">
@@ -744,6 +601,136 @@ const Home = () => {
             </Grid>
           </Grid>
         </Box>
+{/* NEW: Cities Slider Section */}
+<Box mb={8}>
+  <Typography
+    variant="h4"
+    component="h2"
+    textAlign="center"
+    gutterBottom
+    color="primary"
+    fontWeight="bold"
+    mb={4}
+  >
+    مدننا الساحرة
+  </Typography>
+
+  {cities.length > 0 ? (
+    <Swiper
+      modules={[Navigation, SwiperPagination, Autoplay]}
+      spaceBetween={20}
+      slidesPerView={isMobile ? 1 : 3}
+      navigation
+      autoplay={{ delay: 3000, disableOnInteraction: false }}
+      loop={cities.length > 3}
+      style={{ padding: '10px 5px 40px' }}
+    >
+      {cities.map(city => (
+        <SwiperSlide key={city._id}>
+          <Card sx={{ borderRadius: 2, overflow: 'hidden', height: '100%' }}>
+            <CardMedia
+              component="img"
+              height="160"
+              image={city.img}
+              alt={city.name}
+            />
+            <CardContent sx={{ textAlign: 'center' }}>
+              <Typography variant="h6" fontWeight="bold">
+                {city.name}
+              </Typography>
+            </CardContent>
+            <CardActions sx={{ justifyContent: 'center', pb: 2 }}>
+              <Button
+                component={Link}
+                to={`/chalets?city=${city._id}`}
+                size="small"
+                variant="contained"
+                color="primary"
+              >
+                عرض المدينة
+              </Button>
+            </CardActions>
+          </Card>
+        </SwiperSlide>
+      ))}
+    </Swiper>
+  ) : (
+    <Typography variant="body1" textAlign="center" color="text.secondary">
+      لا توجد مدن متاحة حالياً
+    </Typography>
+  )}
+</Box>
+
+{/* NEW: Villages Slider Section */}
+<Box mb={8}>
+  <Typography
+    variant="h4"
+    component="h2"
+    textAlign="center"
+    gutterBottom
+    color="primary"
+    fontWeight="bold"
+    mb={4}
+  >
+    قُرانا الخلابة
+  </Typography>
+
+  {villages.length > 0 ? (
+    <Swiper
+      modules={[Navigation, SwiperPagination, Autoplay]}
+      spaceBetween={20}
+      slidesPerView={isMobile ? 1 : 3}
+      navigation
+      autoplay={{ delay: 3000, disableOnInteraction: false }}
+      loop={villages.length > 3}
+      style={{ padding: '10px 5px 40px' }}
+    >
+      {villages.map(village => (
+        <SwiperSlide key={village._id}>
+          <Card sx={{ borderRadius: 2, overflow: 'hidden', height: '100%' }}>
+            <CardMedia
+              component="img"
+              height="160"
+              image={village.img}
+              alt={village.name}
+            />
+            <CardContent sx={{ textAlign: 'center' }}>
+              <Typography variant="h6" fontWeight="bold">
+                {village.name}
+              </Typography>
+              {village.city?.name && (
+                <Typography variant="body2" color="text.secondary">
+                  تتبع مدينة: {village.city.name}
+                </Typography>
+              )}
+            </CardContent>
+            <CardActions sx={{ justifyContent: 'center', pb: 2 }}>
+              <Button
+                component={Link}
+                to={`/chalets?village=${village._id}`}
+                size="small"
+                variant="contained"
+                color="primary"
+              >
+                عرض القرية
+              </Button>
+            </CardActions>
+          </Card>
+        </SwiperSlide>
+      ))}
+    </Swiper>
+  ) : (
+    <Typography variant="body1" textAlign="center" color="text.secondary">
+      لا توجد قرى متاحة حالياً
+    </Typography>
+  )}
+</Box>
+
+
+
+
+        
+
 
         {/* Popular Chalets Section with Pagination - Improved Centered Grid Layout */}
         <Box mb={6} id="chalets-section">

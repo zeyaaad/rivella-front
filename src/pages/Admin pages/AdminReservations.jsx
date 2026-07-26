@@ -437,7 +437,7 @@ const AdminReservations = () => {
                       </TableRow>
                       <TableRow>
                         <TableCell component="th" scope="row">النوع</TableCell>
-                        <TableCell>{selectedReservation.chalet?.type === 'villa' ? 'فيلا' : 'شاليه'}</TableCell>
+                        <TableCell>{selectedReservation.chalet?.type}</TableCell>
                       </TableRow>
                       <TableRow>
                         <TableCell component="th" scope="row">السعر لليلة</TableCell>

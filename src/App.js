@@ -35,6 +35,10 @@ import Chalets from './pages/Chalets';
 import ContactUs from './pages/ContactUs';
 import ProfilePage from './pages/Profile';
 import WishlistPage from './pages/WishList';
+import { ForgetPassword } from './pages/ForgetPassword';
+import { ResetPassword } from './pages/ResetPassword';
+import NotFoundPage from './pages/NotFoundPage';
+import ScrollToTop from './components/ScrollToTop';
 
 // Create RTL cache
 const cacheRtl = createCache({
@@ -129,11 +133,12 @@ function App() {
       <ThemeProvider theme={theme}>
         <MyContextProvider>
           <BrowserRouter>
+          <ScrollToTop/>
             <Header />
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/filter" element={<Filter />} />
-              <Route path="/verify-email" element={<VerifyEmail />} />
+              {/* <Route path="/verify-email" element={<VerifyEmail />} /> */}
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
               <Route path="/chalets" element={<Chalets />} />
@@ -144,8 +149,12 @@ function App() {
               <Route path="/wishlist" element={<WishlistPage />} />
               <Route path="/checkout" element={<Checkout />} />
               <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/forget-password" element={<ForgetPassword />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/login-admin" element={<AdminLogin/>} />
               <Route path="/admin/*" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
+              <Route path="*" element={<NotFoundPage/>} />
+              
             </Routes>
             <Footer />
           </BrowserRouter>

@@ -243,6 +243,7 @@ const AdminChalets = () => {
       city: chalet.city?._id || '',
       village: chalet.village?._id || '',
       location: chalet.location || '',
+      description: chalet.description || '', // أضف هذا السطر
       bedrooms: chalet.bedrooms || 1,
       bathrooms: chalet.bathrooms || 1,
       type: chalet.type || 'شاليه',
@@ -364,6 +365,7 @@ const AdminChalets = () => {
         [name]: checked
       }));
     } else {
+      // إزالة المعالجة الخاصة لحقل description
       setChaletForm(prev => ({
         ...prev,
         [name]: value
@@ -387,7 +389,6 @@ const AdminChalets = () => {
       }));
     }
   };
-  
   
   const handleArrayItemChange = (arrayName, index, fieldName, value) => {
     const updatedArray = [...chaletForm[arrayName]];
@@ -1067,9 +1068,8 @@ const handleSubmit = async () => {
               onChange={handleFormChange}
             >
               <MenuItem value="شاليه">شاليه</MenuItem>
-              <MenuItem value="فله">فله</MenuItem>
-              <MenuItem value="استراحة">استراحة</MenuItem>
-              <MenuItem value="مزرعة">مزرعة</MenuItem>
+              <MenuItem value="فيلا">فيلا</MenuItem>
+             =
             </Select>
           </FormControl>
         </Grid>
@@ -1141,18 +1141,18 @@ const handleSubmit = async () => {
       <Box sx={{ mt: 2 }}>
         <Typography variant="subtitle1" gutterBottom>وصف الشاليه</Typography>
         <TextField
-          fullWidth
-          multiline
-          rows={8}
-          name="description"
-          value={chaletForm.description}
-          onChange={handleFormChange}
-          error={!!formErrors.description}
-          helperText={formErrors.description}
-          placeholder="أدخل وصفًا تفصيليًا للشاليه هنا..."
-          variant="outlined"
-          required
-        />
+  fullWidth
+  multiline
+  rows={8}
+  name="description"
+  value={chaletForm.description}
+  onChange={handleFormChange}
+  error={!!formErrors.description}
+  helperText={formErrors.description}
+  placeholder="أدخل وصفًا تفصيليًا للشاليه هنا..."
+  variant="outlined"
+  required
+/>
       </Box>
     )}
     
@@ -1520,9 +1520,8 @@ const handleSubmit = async () => {
               onChange={handleFormChange}
             >
               <MenuItem value="شاليه">شاليه</MenuItem>
-              <MenuItem value="فله">فله</MenuItem>
-              <MenuItem value="استراحة">استراحة</MenuItem>
-              <MenuItem value="مزرعة">مزرعة</MenuItem>
+              <MenuItem value="فيلا">فيلا</MenuItem>
+             
             </Select>
           </FormControl>
         </Grid>

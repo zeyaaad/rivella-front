@@ -47,7 +47,7 @@ const Footer = () => {
               Rivella Explore
             </Typography>
             <Typography variant="body2" color="text.secondary" paragraph>
-              أفضل موقع لحجز الشاليهات في المملكة، نوفر لك تجربة استثنائية للعطلات ودعم على مدار الساعة لضمان راحتك.
+              أفضل موقع لحجز الشاليهات في مصر نوفر لك تجربة استثنائية للعطلات ودعم على مدار الساعة لضمان راحتك.
             </Typography>
             <Stack direction="row" spacing={1}>
               <IconButton
@@ -148,7 +148,7 @@ const Footer = () => {
               <Box sx={{ display: 'flex', alignItems: 'center' }}>
                 <Phone color="primary" sx={{ ml: 1 }} />
                 <Typography variant="body2">
-                  01107973962
+                  01025582302
                 </Typography>
               </Box>
             </Stack>
@@ -161,6 +161,18 @@ const Footer = () => {
         <Box sx={{ textAlign: 'center', pt: 2 }}>
           <Typography variant="body2" color="text.secondary">
             جميع الحقوق محفوظة © {currentYear} Rivella Explore
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+            Developed by{' '}
+            <Link 
+              href="https://www.facebook.com/dev.zoz" 
+              target="_blank" 
+              rel="noopener noreferrer" 
+              underline="hover"
+              sx={{ fontWeight: 'bold' }}
+            >
+              Zeyad Muhammedin
+            </Link>
           </Typography>
         </Box>
       </Container>

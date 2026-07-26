@@ -45,12 +45,22 @@ import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
 import { MyContext } from '../context/MyContext';
 import Loader from '../components/Loader';
 import showAlert from '../components/Alerts';
-
 // بداية التصميمات المخصصة
 const IconListItem = styled(ListItem)(({ theme }) => ({
   padding: theme.spacing(1, 0),
 }));
-
+const PriceBox = styled(Box)(({ theme }) => ({
+  backgroundColor: theme.palette.primary.main,
+  color: 'white',
+  padding: theme.spacing(2, 3),
+  borderRadius: '12px',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  marginTop: theme.spacing(2),
+  marginBottom: theme.spacing(3),
+  boxShadow: '0px 4px 12px rgba(0, 0, 0, 0.15)',
+}));
 const FeatureChip = styled(Chip)(({ theme }) => ({
   margin: theme.spacing(0.5),
   borderRadius: '8px',
@@ -428,6 +438,16 @@ const ChaletDetails = () => {
             />
           ))}
         </SliderThumbsContainer>
+           {/* عرض السعر تحت الصور مباشرة */}
+           <PriceBox>
+          <PriceChangeIcon sx={{ mr: 1, fontSize: 28 }} />
+          <Typography variant="h4" fontWeight="bold" sx={{ mr: 1 }}>
+            {chalet.price}
+          </Typography>
+          <Typography variant="h6">
+            جنية / ليلة
+          </Typography>
+        </PriceBox>
       </Box>
 
       {/* نافذة لعرض الصور بحجم كامل تغطي الصفحة */}
@@ -529,6 +549,39 @@ const ChaletDetails = () => {
                 </Box>
               </Grid>
             </Grid>
+                                  {/* الوصف العام للشاليه */}
+
+                                  {chalet.description && (
+  <Box mb={4}>
+    <Typography
+      variant="h6"
+      color="primary"
+      gutterBottom
+      fontWeight="bold"
+    >
+      الوصف
+    </Typography>
+
+    {/* حاوية مظللة أو مؤطرة */}
+    <Box
+      sx={{
+        border: 1,
+        borderColor: 'divider',
+        borderRadius: 1,
+        p: 2,
+        bgcolor: 'background.paper',
+      }}
+    >
+      <Typography
+        variant="body1"
+        color="textSecondary"
+        lineHeight={1.6}
+      >
+        {chalet.description}
+      </Typography>
+    </Box>
+  </Box>
+)}
         {/* فيديو الشاليه */}
 {chalet.video && (
   <Box mb={4}>
@@ -604,7 +657,6 @@ const ChaletDetails = () => {
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
-                width: 100,       // يمكنك تعديل العرض حسب الحاجة
                 textAlign: 'center'
               }}
             >
@@ -651,39 +703,7 @@ const ChaletDetails = () => {
               </Box>
             )}
           </Box>
-                                {/* الوصف العام للشاليه */}
-
-                                {chalet.description && (
-  <Box mb={4}>
-    <Typography
-      variant="h6"
-      color="primary"
-      gutterBottom
-      fontWeight="bold"
-    >
-      الوصف
-    </Typography>
-
-    {/* حاوية مظللة أو مؤطرة */}
-    <Box
-      sx={{
-        border: 1,
-        borderColor: 'divider',
-        borderRadius: 1,
-        p: 2,
-        bgcolor: 'background.paper',
-      }}
-    >
-      <Typography
-        variant="body1"
-        color="textSecondary"
-        lineHeight={1.6}
-      >
-        {chalet.description}
-      </Typography>
-    </Box>
-  </Box>
-)}
+          
         </Grid>
   
         {/* قسم الحجز - على اليمين وثابت أثناء التمرير */}

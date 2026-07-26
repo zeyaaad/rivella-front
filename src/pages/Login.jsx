@@ -81,9 +81,9 @@ const Login = () => {
           navigate('/');
         }
       } catch (error) {
-        if(error.response.data.message=="Invalid email or password"){
+        if(error.response?.data?.message === "Invalid email or password"){
           showAlert('error', "البريد او كلمة المرور غير صحيحة");
-        }else {
+        } else {
           showAlert('error', error.response?.data?.message || 'حدث خطأ أثناء تسجيل الدخول');
         }
       } finally {
@@ -159,9 +159,16 @@ const Login = () => {
                 </InputAdornment>
               ),
             }}
-            sx={{ mb: 3 }}
+            sx={{ mb: 1 }}
           />
-          
+
+          {/* Forgot password link moved directly under password input */}
+          <Box sx={{ mb: 2 }}>  
+            <Link to="/forget-password" style={{ textDecoration: 'none', fontWeight: 'bold', color: '#FF6B10' }}>
+              هل نسيت كلمة المرور؟
+            </Link>
+          </Box>
+
           <Button 
             type="submit" 
             fullWidth 
@@ -169,7 +176,7 @@ const Login = () => {
             color="primary"
             size="large"
             sx={{ 
-              mt: 2, 
+              mt: 1, 
               mb: 3,
               borderRadius: '8px',
               py: 1.5,
